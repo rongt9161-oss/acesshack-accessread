@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AccessRead — a reading studio that adapts to you</title>
+<meta name="description" content="AccessRead re-renders any text so it is easier to read: dyslexia-friendly type, line focus, read-aloud, large print. 100% private — everything runs in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f1ea; --panel:#ffffff; --ink:#1d2733; --muted:#5a6a7a;
+    --accent:#0b5fa5; --accent-ink:#ffffff; --line:#d8d2c4;
+    --read-bg:#fffdf7; --read-ink:#1d2733; --hl:#ffe58a; --hl-ink:#1d2733;
+    --focus-ring:#ff8c1a;
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Atkinson Hyperlegible", Verdana, system-ui, sans-serif;
+    line-height:1.55;
+  }
+  a{color:var(--accent)}
+  :focus-visible{outline:3px solid var(--focus-ring); outline-offset:2px; border-radius:4px}
+  .skip{position:absolute; left:-999px; top:0; background:var(--ink); color:#fff; padding:.6rem 1rem; z-index:50}
+  .skip:focus{left:.5rem; top:.5rem}
+  header.site{
+    background:var(--ink); color:#fdfcf8; padding:1.1rem 1.25rem 1rem;
+  }
+  header.site .wrap{max-width:1180px; margin:0 auto}
+  header.site h1{font-family:"Lexend",sans-serif; font-weight:800; font-size:1.9rem; margin:0; letter-spacing:.01em}
+  header.site h1 .rd{color:#8ec9f5}
+  header.site p{margin:.35rem 0 0; max-width:65ch; color:#d7dee6}
+  .privacy-strip{
+    background:#e7f3e2; color:#274d1d; border-bottom:1px solid #c4dcb8;
+    font-size:.95rem; padding:.5rem 1.25rem; text-align:center;
+  }
+  main{max-width:1180px; margin:0 auto; padding:1.25rem; display:grid; grid-template-columns:320px 1fr; gap:1.25rem; align-items:start}
+  @media (max-width:900px){ main{grid-template-columns:1fr} }
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:1rem 1.1rem; box-shadow:0 1px 3px rgba(29,39,51,.06)}
+  .card h2{font-family:"Lexend",sans-serif; font-size:1.05rem; margin:.1rem 0 .7rem; font-weight:600}
+  .card h2 .n{display:inline-block; background:var(--accent); color:#fff; border-radius:50%; width:1.45em; height:1.45em; line-height:1.45em; text-align:center; font-size:.85em; margin-right:.45em}
+  label.flabel{display:block; font-weight:700; margin:.75rem 0 .3rem; font-size:.95rem}
+  select, textarea, input[type="text"]{
+    width:100%; font:inherit; color:var(--ink); background:#fff;
+    border:2px solid #9fb0c0; border-radius:9px; padding:.5rem .6rem;
+  }
+  textarea{min-height:150px; resize:vertical; line-height:1.5}
+  .slider-row{display:grid; grid-template-columns:1fr auto; align-items:center; gap:.4rem .8rem; margin:.45rem 0}
+  .slider-row label{font-size:.93rem}
+  .slider-row output{font-variant-numeric:tabular-nums; font-weight:700; font-size:.9rem; min-width:3.2em; text-align:right}
+  input[type="range"]{grid-column:1 / -1; width:100%; accent-color:var(--accent); height:1.4rem}
+  .btn{
+    font:inherit; font-weight:700; cursor:pointer; border-radius:9px;
+    border:2px solid var(--accent); background:var(--accent); color:var(--accent-ink);
+    padding:.5rem .9rem; margin:.2rem .3rem .2rem 0;
+  }
+  .btn.secondary{background:#fff; color:var(--accent)}
+  .btn.ghost{background:#fff; color:var(--ink); border-color:#9fb0c0}
+  .btn[aria-pressed="true"]{background:#123f66; border-color:#123f66; color:#fff}
+  .btn:disabled{opacity:.45; cursor:not-allowed}
+  .btnrow{display:flex; flex-wrap:wrap; align-items:center}
+  .hint{font-size:.88rem; color:var(--muted); margin:.35rem 0}
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-top:.4rem}
+  .stat{background:#f2f5f8; border:1px solid var(--line); border-radius:10px; padding:.5rem .6rem}
+  .stat b{display:block; font-size:1.15rem}
+  .stat span{font-size:.82rem; color:var(--muted)}
+  .level{margin-top:.6rem; padding:.55rem .7rem; border-radius:10px; font-weight:700}
+  .level.easy{background:#e7f3e2; color:#274d1d}
+  .level.mid{background:#fff3cf; color:#5f4700}
+  .level.hard{background:#fbe3e3; color:#6e1d1d}
+  /* Reading view themes */
+  .reader{
+    border-radius:14px; border:1px solid var(--line); padding:1.4rem 1.6rem;
+    background:var(--read-bg); color:var(--read-ink); min-height:300px;
+    font-size:var(--r-size,20px); line-height:var(--r-lh,1.8);
+    letter-spacing:var(--r-ls,0.02em); word-spacing:var(--r-ws,0.06em);
+    font-family:var(--r-font,"Atkinson Hyperlegible", Verdana, sans-serif);
+  }
+  .reader .inner{max-width:var(--r-width,34em); margin:0 auto}
+  .reader p{margin:0 0 1em}
+  .reader p:last-child{margin-bottom:0}
+  .reader .sent.tts-on{background:var(--hl); color:var(--hl-ink); border-radius:3px}
+  .reader.focus-mode p{opacity:.32; transition:opacity .2s}
+  .reader.focus-mode p.active{opacity:1}
+  .reader p.active{cursor:pointer}
+  .reader p{cursor:pointer}
+  .reader .empty{color:var(--muted); font-style:italic}
+  body.theme-cream{--bg:#f3e9d2; --read-bg:#fdf6e0; --read-ink:#2b2118; --hl:#ffd94d}
+  body.theme-contrast{--bg:#e8e8e8; --panel:#ffffff; --ink:#000; --read-bg:#ffffff; --read-ink:#000000; --hl:#ffff00; --hl-ink:#000; --accent:#0033cc; --line:#666}
+  body.theme-dark{--bg:#141a21; --panel:#1f2833; --ink:#e8edf2; --muted:#a9b8c6; --line:#3a4756; --read-bg:#1a222c; --read-ink:#f0f3f6; --hl:#7a5b00; --hl-ink:#fff}
+  body.theme-dark select, body.theme-dark textarea{background:#141a21; color:#e8edf2; border-color:#5a6a7a}
+  body.theme-dark .stat{background:#141a21}
+  body.theme-dark .btn.secondary, body.theme-dark .btn.ghost{background:#1f2833; color:#e8edf2}
+  .reader.large-print{--r-size:30px; --r-lh:1.9}
+  .reader.large-print .inner{--r-width:26em}
+  .toolbar{display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-bottom:.8rem}
+  .toolbar .spacer{flex:1}
+  .statusline{font-size:.92rem; color:var(--muted); min-height:1.4em; margin-top:.5rem}
+  footer{max-width:1180px; margin:0 auto; padding:0 1.25rem 2rem; color:var(--muted); font-size:.92rem}
+  kbd{background:#e8e4da; border:1px solid #c9c2b2; border-bottom-width:2px; border-radius:5px; padding:0 .35em; font-family:inherit}
+  body.theme-dark kbd{background:#2c3745; border-color:#4a5a6c; color:#e8edf2}
+</style>
+</head>
+<body>
+<a class="skip" href="#reader-heading">Skip to the reading view</a>
+
+<header class="site">
+  <div class="wrap">
+    <h1>Access<span class="rd">Read</span></h1>
+    <p>A reading studio that adapts text to the reader — not the other way round. Paste any text and reshape it with dyslexia-friendly type, line focus, read-aloud and large print, until it is genuinely easy to read.</p>
+  </div>
+</header>
+<div class="privacy-strip">🔒 <strong>Private by design:</strong> your text never leaves this device. No account, no server, no tracking — everything runs in your browser.</div>
+
+<main>
+  <div>
+    <section class="card" aria-labelledby="step1">
+      <h2 id="step1"><span class="n">1</span>Your text</h2>
+      <label class="flabel" for="input">Paste or type the text you want to read</label>
+      <textarea id="input" placeholder="Paste an article, a letter, homework, instructions — anything."></textarea>
+      <div class="btnrow" role="group" aria-label="Sample texts">
+        <button class="btn secondary" id="sample1" type="button">Try sample 1 · a dense textbook page</button>
+        <button class="btn secondary" id="sample2" type="button">Try sample 2 · a letter from school</button>
+        <button class="btn ghost" id="clear" type="button">Clear</button>
+      </div>
+      <p class="hint">Your text is stored only in this browser, on this device, so it is still here if you come back.</p>
+    </section>
+
+    <section class="card" aria-labelledby="step2" style="margin-top:1.25rem">
+      <h2 id="step2"><span class="n">2</span>Make it yours</h2>
+
+      <label class="flabel" for="fontsel">Typeface</label>
+      <select id="fontsel">
+        <option value="'Atkinson Hyperlegible', Verdana, sans-serif">Atkinson Hyperlegible — designed for low vision</option>
+        <option value="'Lexend', Verdana, sans-serif">Lexend — designed for reading proficiency</option>
+        <option value="Verdana, Geneva, sans-serif">Verdana — wide and open</option>
+        <option value="Georgia, 'Times New Roman', serif">Georgia — serif</option>
+        <option value="system-ui, sans-serif">System default</option>
+      </select>
+
+      <div class="slider-row">
+        <label for="size">Text size</label><output id="size-o" for="size">20px</output>
+        <input type="range" id="size" min="16" max="34" step="1" value="20">
+      </div>
+      <div class="slider-row">
+        <label for="lspace">Letter spacing</label><output id="lspace-o" for="lspace">0.02</output>
+        <input type="range" id="lspace" min="0" max="0.3" step="0.01" value="0.02">
+      </div>
+      <div class="slider-row">
+        <label for="wspace">Word spacing</label><output id="wspace-o" for="wspace">0.06</output>
+        <input type="range" id="wspace" min="0" max="0.4" step="0.02" value="0.06">
+      </div>
+      <div class="slider-row">
+        <label for="lheight">Line spacing</label><output id="lheight-o" for="lheight">1.8</output>
+        <input type="range" id="lheight" min="1.2" max="2.6" step="0.1" value="1.8">
+      </div>
+
+      <label class="flabel" for="theme">Page theme</label>
+      <select id="theme">
+        <option value="">Paper (soft white)</option>
+        <option value="theme-cream">Cream — low glare</option>
+        <option value="theme-contrast">High contrast</option>
+        <option value="theme-dark">Dark</option>
+      </select>
+
+      <label class="flabel">Focus &amp; print</label>
+      <div class="btnrow">
+        <button class="btn secondary" id="focusToggle" type="button" aria-pressed="false">Line focus: off</button>
+        <button class="btn secondary" id="largeToggle" type="button" aria-pressed="false">Large print: off</button>
+      </div>
+      <div class="btnrow" id="focusNav" hidden>
+        <button class="btn ghost" id="prevPara" type="button">↑ Previous paragraph</button>
+        <button class="btn ghost" id="nextPara" type="button">↓ Next paragraph</button>
+      </div>
+      <p class="hint">Line focus dims everything except one paragraph, so your eyes never lose their place. Click any paragraph — or use <kbd>↑</kbd> <kbd>↓</kbd> — to move.</p>
+    </section>
+
+    <section class="card" aria-labelledby="step3" style="margin-top:1.25rem">
+      <h2 id="step3"><span class="n">3</span>How hard is this text?</h2>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><b id="st-words">0</b><span>words</span></div>
+        <div class="stat"><b id="st-time">0 min</b><span>to read (approx.)</span></div>
+        <div class="stat"><b id="st-grade">—</b><span>reading level (US grade)</span></div>
+        <div class="stat"><b id="st-avg">—</b><span>words per sentence</span></div>
+      </div>
+      <p class="level mid" id="levelBox">Add some text and AccessRead will estimate how demanding it is.</p>
+      <p class="hint">Estimate uses the Flesch reading-ease formula. Long sentences and long words make text harder — if a text scores “dense”, try reading it in small pieces with line focus on.</p>
+    </section>
+  </div>
+
+  <section aria-labelledby="reader-heading">
+    <div class="card" style="margin-bottom:1.25rem">
+      <h2 id="listen-heading"><span class="n">♪</span>Listen instead</h2>
+      <div class="toolbar" role="group" aria-label="Read aloud controls">
+        <button class="btn" id="speak" type="button">▶ Read aloud</button>
+        <button class="btn secondary" id="pause" type="button" disabled>Pause</button>
+        <button class="btn ghost" id="stop" type="button" disabled>Stop</button>
+        <label for="rate">Speed
+          <select id="rate" style="width:auto; display:inline-block; margin-left:.3rem">
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option>
+            <option value="1.5">1.5×</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint" style="margin:0">Uses your browser's built-in voice — free, offline-capable, and nothing is uploaded. The sentence being spoken is highlighted as it goes.</p>
+      <p class="statusline" id="ttsStatus" role="status" aria-live="polite"></p>
+    </div>
+
+    <h2 id="reader-heading" class="sr" style="position:absolute;left:-9999px">Reading view</h2>
+    <div class="reader" id="reader" aria-label="Reading view">
+      <div class="inner" id="readerInner">
+        <p class="empty">Your text will appear here, reshaped with the settings you choose. Load a sample on the left to see it work.</p>
+      </div>
+    </div>
+    <p class="statusline" id="saveStatus" role="status"></p>
+  </section>
+</main>
+
+<footer>
+  <p><strong>AccessRead</strong> was built for Hack4Service: AcessHack, an accessibility &amp; inclusion hackathon. It is a single web page with no backend: the reading tools, the read-aloud voice and the reading-level estimate all run locally in the browser, so it works for a student pasting homework, an adult with dyslexia reading a contract, or anyone facing a wall of dense text — without an account, a fee, or a privacy trade-off.</p>
+  <p>Honest limitations: the reading-level score is a formula-based estimate, not a diagnosis. Read-aloud voices vary by browser and device. Settings are stored per-device, so they do not follow you to a new computer.</p>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var input = $("input"), reader = $("reader"), inner = $("readerInner");
+
+  var SAMPLE1 = "Photosynthesis is the biochemical process by which photosynthetic organisms, principally green plants, algae, and cyanobacteria, convert light energy, ordinarily from solar radiation, into chemical energy stored in glucose and other organic compounds. Within the chloroplast, the light-dependent reactions utilise photons to excite electrons in chlorophyll molecules, generating adenosine triphosphate and nicotinamide adenine dinucleotide phosphate, while water molecules are split and molecular oxygen is released as a by-product. Subsequently, in the light-independent reactions of the Calvin cycle, atmospheric carbon dioxide is fixed into organic molecules through enzymatic catalysis, notwithstanding considerable energetic inefficiency. The cumulative significance of photosynthesis for terrestrial ecosystems is difficult to overstate: virtually all heterotrophic organisms depend, directly or indirectly, upon the organic compounds and oxygen it produces, and fluctuations in photosynthetic productivity propagate through food webs with substantial ecological consequences.";
+  var SAMPLE2 = "Dear families,\n\nFrom Monday, our school library will stay open until 6 p.m. every school day. Your child can borrow up to three books at a time, and there are no fines for late returns this term — we would rather have the books back late than not at all.\n\nIf your child finds reading hard, please tell us. We have large-print books, audiobooks, and a quiet corner with bean bags where anyone can read at their own pace. No one has to explain why they want them.\n\nWith best wishes,\nMs Carter, School Librarian";
+
+  /* ---------- rendering ---------- */
+  function splitSentences(text){
+    var safe = text.replace(/\b(Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof|vs|etc|e\.g|i\.e|a\.m|p\.m|U\.S\.A|U\.S|U\.K)\./gi,
+      function(m){ return m.replace(/\./g, "\u0001"); });
+    var parts = safe.match(/[^.!?]+[.!?]+["'”’)]*\s*|[^.!?]+$/g) || [safe];
+    return parts.map(function(s){ return s.replace(/\u0001/g, ".").trim(); }).filter(Boolean);
+  }
+  function render(){
+    var raw = input.value.replace(/\r\n/g,"\n");
+    var paras = raw.split(/\n\s*\n|\n/).map(function(p){ return p.trim(); }).filter(Boolean);
+    inner.innerHTML = "";
+    if(!paras.length){
+      inner.innerHTML = '<p class="empty">Your text will appear here, reshaped with the settings you choose. Load a sample on the left to see it work.</p>';
+      updateStats("");
+      return;
+    }
+    paras.forEach(function(pText, pi){
+      var p = document.createElement("p");
+      p.dataset.idx = pi;
+      splitSentences(pText).forEach(function(s){
+        var span = document.createElement("span");
+        span.className = "sent";
+        span.textContent = s + " ";
+        p.appendChild(span);
+      });
+      p.addEventListener("click", function(){ setActivePara(pi, true); });
+      inner.appendChild(p);
+    });
+    clampActive();
+    updateStats(raw);
+  }
+
+  /* ---------- reading level ---------- */
+  function syllables(word){
+    word = word.toLowerCase().replace(/[^a-z]/g,"");
+    if(!word) return 0;
+    if(word.length <= 3) return 1;
+    word = word.replace(/(?:[^laeiouy]e|ed|es)$/,"").replace(/^y/,"");
+    var m = word.match(/[aeiouy]{1,2}/g);
+    return m ? m.length : 1;
+  }
+  function updateStats(text){
+    var words = (text.match(/[A-Za-z][A-Za-z'’-]*/g) || []);
+    var sents = splitSentences(text.replace(/\s+/g," "));
+    var nw = words.length, ns = Math.max(sents.length, 1);
+    var syl = words.reduce(function(a,w){ return a + syllables(w); }, 0);
+    $("st-words").textContent = nw;
+    $("st-time").textContent = nw ? Math.max(1, Math.round(nw/180)) + " min" : "0 min";
+    var box = $("levelBox");
+    if(nw < 10){
+      $("st-grade").textContent = "—"; $("st-avg").textContent = "—";
+      box.className = "level mid";
+      box.textContent = "Add a little more text and AccessRead will estimate how demanding it is.";
+      return;
+    }
+    var wps = nw/ns, spw = syl/nw;
+    var ease = 206.835 - 1.015*wps - 84.6*spw;
+    var grade = Math.max(1, Math.round(0.39*wps + 11.8*spw - 15.59));
+    $("st-grade").textContent = grade > 18 ? "18+" : "~" + grade;
+    $("st-avg").textContent = wps.toFixed(0);
+    if(ease >= 70){ box.className = "level easy"; box.textContent = "Easy reading (Flesch " + Math.max(0, Math.round(ease)) + "). Most readers will find this comfortable."; }
+    else if(ease >= 50){ box.className = "level mid"; box.textContent = "Standard reading (Flesch " + Math.max(0, Math.round(ease)) + "). Fine for most adults; younger or struggling readers may want line focus and read-aloud."; }
+    else { box.className = "level hard"; box.textContent = "Dense reading (Flesch " + Math.max(0, Math.round(ease)) + "). Long sentences and long words — take it a paragraph at a time, with line focus on."; }
+  }
+
+  /* ---------- settings ---------- */
+  var SETTINGS_KEY = "accessread-settings-v1", TEXT_KEY = "accessread-text-v1";
+  function applySettings(){
+    var r = reader.style;
+    r.setProperty("--r-font", $("fontsel").value);
+    r.setProperty("--r-size", $("size").value + "px");
+    r.setProperty("--r-ls", $("lspace").value + "em");
+    r.setProperty("--r-ws", $("wspace").value + "em");
+    r.setProperty("--r-lh", $("lheight").value);
+    $("size-o").textContent = $("size").value + "px";
+    $("lspace-o").textContent = Number($("lspace").value).toFixed(2);
+    $("wspace-o").textContent = Number($("wspace").value).toFixed(2);
+    $("lheight-o").textContent = Number($("lheight").value).toFixed(1);
+    document.body.className = $("theme").value;
+    save();
+  }
+  function save(){
+    try{
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        font: $("fontsel").value, size: $("size").value, ls: $("lspace").value,
+        ws: $("wspace").value, lh: $("lheight").value, theme: $("theme").value,
+        focus: focusOn, large: largeOn
+      }));
+      localStorage.setItem(TEXT_KEY, input.value);
+      $("saveStatus").textContent = "Settings and text are saved on this device only.";
+    }catch(e){ /* storage unavailable — session still works */ }
+  }
+  function restore(){
+    try{
+      var s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null");
+      if(s){
+        $("fontsel").value = s.font; $("size").value = s.size; $("lspace").value = s.ls;
+        $("wspace").value = s.ws; $("lheight").value = s.lh; $("theme").value = s.theme || "";
+        if(s.focus) toggleFocus(true); if(s.large) toggleLarge(true);
+      }
+      var t = localStorage.getItem(TEXT_KEY);
+      if(t) input.value = t;
+    }catch(e){}
+  }
+
+  /* ---------- line focus ---------- */
+  var focusOn = false, activePara = 0;
+  function paras(){ return inner.querySelectorAll("p:not(.empty)"); }
+  function clampActive(){
+    var ps = paras();
+    if(activePara >= ps.length) activePara = Math.max(0, ps.length - 1);
+    paintActive();
+  }
+  function paintActive(){
+    paras().forEach(function(p, i){ p.classList.toggle("active", i === activePara); });
+  }
+  function setActivePara(i, scroll){
+    var ps = paras(); if(!ps.length) return;
+    activePara = Math.min(Math.max(i, 0), ps.length - 1);
+    paintActive();
+    if(scroll && focusOn) ps[activePara].scrollIntoView({block:"center", behavior:"smooth"});
+  }
+  function toggleFocus(force){
+    focusOn = (typeof force === "boolean") ? force : !focusOn;
+    reader.classList.toggle("focus-mode", focusOn);
+    $("focusToggle").setAttribute("aria-pressed", String(focusOn));
+    $("focusToggle").textContent = "Line focus: " + (focusOn ? "on" : "off");
+    $("focusNav").hidden = !focusOn;
+    if(focusOn) setActivePara(activePara, false);
+    save();
+  }
+  $("focusToggle").addEventListener("click", function(){ toggleFocus(); });
+  $("prevPara").addEventListener("click", function(){ setActivePara(activePara - 1, true); });
+  $("nextPara").addEventListener("click", function(){ setActivePara(activePara + 1, true); });
+  document.addEventListener("keydown", function(e){
+    if(!focusOn) return;
+    if(e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if(e.key === "ArrowDown"){ e.preventDefault(); setActivePara(activePara + 1, true); }
+    if(e.key === "ArrowUp"){ e.preventDefault(); setActivePara(activePara - 1, true); }
+  });
+
+  /* ---------- large print ---------- */
+  var largeOn = false;
+  function toggleLarge(force){
+    largeOn = (typeof force === "boolean") ? force : !largeOn;
+    reader.classList.toggle("large-print", largeOn);
+    $("largeToggle").setAttribute("aria-pressed", String(largeOn));
+    $("largeToggle").textContent = "Large print: " + (largeOn ? "on" : "off");
+    save();
+  }
+  $("largeToggle").addEventListener("click", function(){ toggleLarge(); });
+
+  /* ---------- text to speech ---------- */
+  var synth = window.speechSynthesis || null;
+  var queue = [], qIndex = 0, speaking = false;
+  function sentSpans(){ return inner.querySelectorAll(".sent"); }
+  function clearHl(){ sentSpans().forEach(function(s){ s.classList.remove("tts-on"); }); }
+  function setTtsButtons(){
+    $("speak").disabled = speaking;
+    $("pause").disabled = !speaking;
+    $("stop").disabled = !speaking;
+    $("pause").textContent = (synth && synth.paused) ? "Resume" : "Pause";
+  }
+  function speakNext(){
+    if(qIndex >= queue.length){ stopSpeak("Finished reading aloud."); return; }
+    var item = queue[qIndex];
+    clearHl(); item.el.classList.add("tts-on");
+    item.el.scrollIntoView({block:"center", behavior:"smooth"});
+    var u = new SpeechSynthesisUtterance(item.text);
+    u.rate = parseFloat($("rate").value);
+    u.onend = function(){ if(speaking){ qIndex++; speakNext(); } };
+    u.onerror = function(){ if(speaking){ qIndex++; speakNext(); } };
+    synth.speak(u);
+  }
+  function startSpeak(){
+    if(!synth){ $("ttsStatus").textContent = "Sorry — this browser does not offer a built-in voice. Try Chrome, Edge or Safari."; return; }
+    var spans = sentSpans();
+    if(!spans.length){ $("ttsStatus").textContent = "Add some text first, then press Read aloud."; return; }
+    synth.cancel();
+    queue = Array.prototype.map.call(spans, function(el){ return {el: el, text: el.textContent}; });
+    qIndex = 0; speaking = true;
+    $("ttsStatus").textContent = "Reading aloud…";
+    setTtsButtons(); speakNext();
+  }
+  function stopSpeak(msg){
+    speaking = false;
+    if(synth) synth.cancel();
+    clearHl(); setTtsButtons();
+    $("ttsStatus").textContent = msg || "";
+  }
+  $("speak").addEventListener("click", startSpeak);
+  $("stop").addEventListener("click", function(){ stopSpeak("Stopped."); });
+  $("pause").addEventListener("click", function(){
+    if(!synth) return;
+    if(synth.paused){ synth.resume(); $("ttsStatus").textContent = "Reading aloud…"; }
+    else if(synth.speaking){ synth.pause(); $("ttsStatus").textContent = "Paused."; }
+    setTtsButtons();
+  });
+  window.addEventListener("beforeunload", function(){ if(synth) synth.cancel(); });
+
+  /* ---------- wiring ---------- */
+  ["fontsel","size","lspace","wspace","lheight","theme"].forEach(function(id){
+    $(id).addEventListener("input", applySettings);
+    $(id).addEventListener("change", applySettings);
+  });
+  var debounce;
+  input.addEventListener("input", function(){
+    stopSpeak("");
+    clearTimeout(debounce);
+    debounce = setTimeout(function(){ render(); save(); }, 250);
+  });
+  $("sample1").addEventListener("click", function(){ input.value = SAMPLE1; stopSpeak(""); render(); save(); input.focus(); });
+  $("sample2").addEventListener("click", function(){ input.value = SAMPLE2; stopSpeak(""); render(); save(); input.focus(); });
+  $("clear").addEventListener("click", function(){ input.value = ""; stopSpeak(""); render(); save(); input.focus(); });
+
+  restore();
+  applySettings();
+  render();
+})();
+</script>
+</body>
+</html>
